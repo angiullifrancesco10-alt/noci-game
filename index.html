@@ -271,8 +271,13 @@ class Run {
     }
   }
   move(dt) { const tx = this.lx(this.lane), d = this.lw / this.K.D.lane_change_duration * dt; this.cx = Math.abs(tx - this.cx) <= d ? tx : this.cx + Math.sign(tx - this.cx) * d; }
+  holdEncounters() {  // diventa molesto: toglie dalla strada i minigiochi già comparsi, usciranno a fine sbornia
+    for (const it of this.items) if (it.def.minigame) { it.consumed = true; this.nextEnc = 0; }
+    this.items = this.items.filter(i => !i.def.minigame);
+  }
   spawn() {
-    if (this.total && this.done.length < this.total && this.dist + this.K.D.spawn_distance + this.flow.gap_m >= this.nextEnc) {
+    if (this.rage > 0) this.nextEnc = Math.max(this.nextEnc, this.dist + this.K.D.spawn_distance + this.flow.gap_m);  // da molesto i minigiochi aspettano
+    else if (this.total && this.done.length < this.total && this.dist + this.K.D.spawn_distance + this.flow.gap_m >= this.nextEnc) {
       let pend = Object.keys(this.enc).filter(k => !this.done.includes(k)); if (pend.length > 1) pend = pend.filter(k => k !== this.lastFailed);
       const id = (this.flow.order || "random") === "random" ? pend[Math.floor(Math.random() * pend.length)] : pend[0], d = this.enc[id], z = this.nextEnc, g = this.flow.gap_m;
       this.gen.res.push([z - g / 2, z + g / 2]);
@@ -303,7 +308,7 @@ class Run {
         this.items.splice(this.items.indexOf(it), 1); const MO = this.K.B.molesto; if (it.def.id === "americano" && this.rage > 0) it.wine = true; this.ev.collect(it);
         if (it.wine) { const s = MO.wine_seconds * Math.pow(MO.wine_decay, this.wines++); this.rage += s; this.rageMax = Math.max(this.rageMax, this.rage); this.ev.wine && this.ev.wine(s); }
         else if (it.def.id === "americano" && ++this.cocktails === MO.cocktails - 1) this.ev.almost && this.ev.almost();
-        else if (it.def.id === "americano" && this.cocktails >= MO.cocktails) { this.cocktails = 0; this.wines = 0; this.rageAge = 0; this.rage = this.rageMax = MO.seconds; this.slow = 0; this.ev.molesto && this.ev.molesto(); }
+        else if (it.def.id === "americano" && this.cocktails >= MO.cocktails) { this.cocktails = 0; this.wines = 0; this.rageAge = 0; this.rage = this.rageMax = MO.seconds; this.holdEncounters(); this.slow = 0; this.ev.molesto && this.ev.molesto(); }
         if (this.drunk && it.def.id === "kebab" && ++this.kebabsEaten >= this.kebabsNeeded) { this.drunk = false; delete this.gen.boost.kebab; this.ev.sober && this.ev.sober(); }
       }
     }
